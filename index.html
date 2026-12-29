@@ -223,6 +223,11 @@
                 gap: 10px;
             }
         }
+    .gallery-item .photo-actions{display:flex;gap:8px;padding:8px;flex-wrap:wrap;justify-content:center}
+        .gallery-item .photo-actions .download-btn{position:static;background:#55224d;border-radius:8px;padding:8px 12px}
+        .photo-actions .remove-btn{background:#fff;color:#55224d;border:1px solid #55224d;border-radius:8px;padding:8px 12px;cursor:pointer}
+        .gallery-empty{padding:16px;color:#444;text-align:center;grid-column:1/-1}
+        @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
     </style>
 </head>
 <body>
@@ -235,30 +240,31 @@
         <div class="camera-container">
             <video id="video" autoplay muted playsinline></video>
             <canvas id="canvas"></canvas>
-            <div id="countdown" class="countdown"></div>
+            <div id="countdown" class="countdown" aria-hidden="true"></div>
         </div>
 
         <div class="filters-container">
             <div class="filters-title">Choose a Filter:</div>
             <div class="filters-grid">
-                <button class="filter-btn active" data-filter="none">Normal</button>
-                <button class="filter-btn" data-filter="grayscale">Grayscale</button>
-                <button class="filter-btn" data-filter="sepia">Vintage</button>
-                <button class="filter-btn" data-filter="blur">Blur</button>
-                <button class="filter-btn" data-filter="brightness">Bright</button>
-                <button class="filter-btn" data-filter="contrast">High Contrast</button>
-                <button class="filter-btn" data-filter="hue">Color Pop</button>
-                <button class="filter-btn" data-filter="invert">Invert</button>
-                <button class="filter-btn" data-filter="saturate">Vibrant</button>
-                <button class="filter-btn" data-filter="warm">Warm</button>
-                <button class="filter-btn" data-filter="cool">Cool</button>
-                <button class="filter-btn" data-filter="dramatic">Dramatic</button>
+                <button class="filter-btn active" data-filter="none" aria-pressed="true">Normal</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="grayscale">Grayscale</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="sepia">Vintage</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="blur">Blur</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="brightness">Bright</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="contrast">High Contrast</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="hue">Color Pop</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="invert">Invert</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="saturate">Vibrant</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="warm">Warm</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="cool">Cool</button>
+                <button class="filter-btn" aria-pressed="false" data-filter="dramatic">Dramatic</button>
             </div>
         </div>
 
         <div class="controls">
-            <button id="captureBtn" class="btn btn-primary">📷 Capture Photo</button>
-            <button id="toggleGallery" class="btn btn-secondary">🖼️ View Gallery</button>
+            <button id="cameraBtn" class="btn btn-secondary" type="button">Start Camera</button>
+            <button id="captureBtn" class="btn btn-primary" type="button" disabled>📷 Capture Photo</button>
+            <button id="toggleGallery" class="btn btn-secondary" type="button" aria-expanded="false" aria-controls="gallery">🖼️ View Gallery</button>
         </div>
 
         <div id="gallery" class="gallery">
@@ -266,184 +272,9 @@
             <div id="galleryGrid" class="gallery-grid"></div>
         </div>
 
-        <div id="status" class="status">Click "Capture Photo" to take your first picture!</div>
+        <div id="status" class="status" role="status" aria-live="polite">Start your camera when you are ready. Photos stay in this browser session.</div>
     </div>
 
-    <script>
-        class PhotoBooth {
-            constructor() {
-                this.video = document.getElementById('video');
-                this.canvas = document.getElementById('canvas');
-                this.ctx = this.canvas.getContext('2d');
-                this.captureBtn = document.getElementById('captureBtn');
-                this.toggleGalleryBtn = document.getElementById('toggleGallery');
-                this.gallery = document.getElementById('gallery');
-                this.galleryGrid = document.getElementById('galleryGrid');
-                this.status = document.getElementById('status');
-                this.countdown = document.getElementById('countdown');
-                
-                this.currentFilter = 'none';
-                this.photos = [];
-                this.isCapturing = false;
-                this.galleryVisible = false;
-                
-                this.initCamera();
-                this.setupEventListeners();
-            }
-
-            async initCamera() {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({
-                        video: { width: 1280, height: 720, facingMode: 'user' }
-                    });
-                    this.video.srcObject = stream;
-                    this.setupCanvas();
-                    this.status.textContent = 'Camera ready! Choose a filter and capture your photo.';
-                } catch (error) {
-                    console.error('Error accessing camera:', error);
-                    this.status.textContent = 'Error: Could not access camera. Please allow camera permissions.';
-                    this.captureBtn.disabled = true;
-                }
-            }
-
-            setupCanvas() {
-                this.video.addEventListener('loadedmetadata', () => {
-                    this.canvas.width = this.video.videoWidth;
-                    this.canvas.height = this.video.videoHeight;
-                });
-            }
-
-            setupEventListeners() {
-                // Filter buttons
-                document.querySelectorAll('.filter-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        document.querySelector('.filter-btn.active').classList.remove('active');
-                        btn.classList.add('active');
-                        this.currentFilter = btn.dataset.filter;
-                        this.applyFilter();
-                    });
-                });
-
-                // Capture button
-                this.captureBtn.addEventListener('click', () => {
-                    if (!this.isCapturing) {
-                        this.capturePhoto();
-                    }
-                });
-
-                // Gallery toggle
-                this.toggleGalleryBtn.addEventListener('click', () => {
-                    this.toggleGallery();
-                });
-            }
-
-            applyFilter() {
-                const filters = {
-                    'none': '',
-                    'grayscale': 'grayscale(100%)',
-                    'sepia': 'sepia(80%) saturate(120%)',
-                    'blur': 'blur(2px)',
-                    'brightness': 'brightness(140%)',
-                    'contrast': 'contrast(150%)',
-                    'hue': 'hue-rotate(90deg) saturate(150%)',
-                    'invert': 'invert(100%)',
-                    'saturate': 'saturate(200%)',
-                    'warm': 'sepia(20%) saturate(120%) hue-rotate(10deg)',
-                    'cool': 'hue-rotate(180deg) saturate(110%)',
-                    'dramatic': 'contrast(150%) brightness(90%) saturate(130%)'
-                };
-
-                this.video.style.filter = filters[this.currentFilter] || '';
-            }
-
-            async capturePhoto() {
-                if (this.isCapturing) return;
-                
-                this.isCapturing = true;
-                this.captureBtn.disabled = true;
-                
-                // 3-second countdown
-                for (let i = 3; i > 0; i--) {
-                    this.countdown.textContent = i;
-                    this.countdown.style.display = 'block';
-                    await this.delay(1000);
-                }
-                
-                this.countdown.style.display = 'none';
-                
-                // Capture the photo
-                this.ctx.filter = this.video.style.filter;
-                this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
-                
-                // Create photo data
-                const photoData = {
-                    id: Date.now(),
-                    dataUrl: this.canvas.toDataURL('image/png'),
-                    filter: this.currentFilter,
-                    timestamp: new Date().toLocaleString()
-                };
-                
-                this.photos.push(photoData);
-                this.updateGallery();
-                
-                // Flash effect
-                document.body.style.backgroundColor = 'white';
-                setTimeout(() => {
-                    document.body.style.backgroundColor = '';
-                }, 100);
-                
-                this.status.textContent = `Photo captured! Total photos: ${this.photos.length}`;
-                
-                // Reset
-                this.isCapturing = false;
-                this.captureBtn.disabled = false;
-            }
-
-            updateGallery() {
-                this.galleryGrid.innerHTML = '';
-                this.photos.forEach(photo => {
-                    const galleryItem = document.createElement('div');
-                    galleryItem.className = 'gallery-item';
-                    galleryItem.innerHTML = `
-                        <img src="${photo.dataUrl}" alt="Photo ${photo.id}">
-                        <button class="download-btn" onclick="photoBoothApp.downloadPhoto(${photo.id})">
-                            Download
-                        </button>
-                    `;
-                    this.galleryGrid.appendChild(galleryItem);
-                });
-
-                // Update gallery button text
-                this.toggleGalleryBtn.textContent = `🖼️ View Gallery (${this.photos.length})`;
-            }
-
-            toggleGallery() {
-                this.galleryVisible = !this.galleryVisible;
-                this.gallery.classList.toggle('active', this.galleryVisible);
-                this.toggleGalleryBtn.textContent = this.galleryVisible ? 
-                    '📷 Back to Camera' : `🖼️ View Gallery (${this.photos.length})`;
-            }
-
-            downloadPhoto(photoId) {
-                const photo = this.photos.find(p => p.id === photoId);
-                if (photo) {
-                    const link = document.createElement('a');
-                    link.download = `photo-booth-${photo.filter}-${photo.id}.png`;
-                    link.href = photo.dataUrl;
-                    link.click();
-                }
-            }
-
-            delay(ms) {
-                return new Promise(resolve => setTimeout(resolve, ms));
-            }
-        }
-
-        // Initialize the photo booth when the page loads
-        let photoBoothApp;
-        window.addEventListener('load', () => {
-            photoBoothApp = new PhotoBooth();
-        });
-    </script>
+    <script type="module" src="./booth.mjs"></script>
 </body>
 </html>
